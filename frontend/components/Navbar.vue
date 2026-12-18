@@ -2,7 +2,7 @@
   <nav class="nav-bar p-4 flex justify-between items-center shadow-md" :class="isDarkMode ? 'dark-theme' : 'light-theme'">
     <div class="flex items-center">
       <!-- Burger menu button - visible only on mobile -->
-      <button @click="toggleMenu" class="md:hidden mr-4">
+      <button type="button" aria-label="Меню" :aria-expanded="isMenuOpen" @click="toggleMenu" class="md:hidden mr-4">
         <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
           <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6h16M4 12h16M4 18h16" />
         </svg>
@@ -191,7 +191,7 @@
 import NotificationPanel from './NotificationPanel.vue'
 import RecommendationsPanel from './RecommendationsPanel.vue'
 import FriendsPanel from './FriendsPanel.vue'
-import { ref, computed } from 'vue'
+import { ref, computed, watch } from 'vue'
 import { useAuth, useState, navigateTo } from '#imports'
 
 // Используем хук авторизации
@@ -250,14 +250,20 @@ const toggleTheme = () => {
   theme.value = isDarkMode.value ? 'light' : 'dark'
 }
 
-// Обработка выхода из системы
-const logout = async () => {
-  if (!await authLogout()) return
-  // Закрываем все панели при выходе
+const closeTransientNavigation = () => {
   showNotifications.value = false
   showRecommendations.value = false
   showFriends.value = false
   isMenuOpen.value = false
+}
+
+watch(logoutUnconfirmed, (unconfirmed) => {
+  // Убираем слои меню и панелей, чтобы они не перекрывали повторный выход.
+  if (unconfirmed) closeTransientNavigation()
+})
+
+const logout = async () => {
+  if (await authLogout()) closeTransientNavigation()
 }
 
 const goToProfile = () => {

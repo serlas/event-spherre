@@ -5,7 +5,7 @@ import argparse
 import secrets
 from urllib.parse import urlsplit
 
-from playwright.sync_api import sync_playwright
+from playwright.sync_api import expect, sync_playwright
 
 
 def check(ok, message):
@@ -83,9 +83,12 @@ def smoke(ui, api):
         # Exercise failures only on this browser's logout POST, not the live API.
         signout = fresh_tab.get_by_role('button', name='Выйти', exact=True).first
         banner = fresh_tab.get_by_role('alert')
-        fresh_tab.route(api + '/logout', lambda r: r.fulfill(
-            status=503, headers={'Access-Control-Allow-Origin': ui,
-                                 'Access-Control-Allow-Credentials': 'true'}, body='Unavailable'))
+        def unavailable_logout(route):
+            route.fulfill(
+                status=503, headers={'Access-Control-Allow-Origin': ui,
+                                     'Access-Control-Allow-Credentials': 'true'}, body='Unavailable')
+
+        fresh_tab.route(api + '/logout', unavailable_logout)
         with fresh_tab.expect_response(endpoint('/logout')) as unavailable:
             signout.click()
         check(unavailable.value.status == 503, 'expected a server-side logout failure')
@@ -96,6 +99,20 @@ def smoke(ui, api):
         with fresh_tab.expect_event('requestfailed', predicate=lambda req: req.url == api + '/logout'):
             banner.get_by_role('button', name='Повторить выход').click()
         banner.get_by_role('button', name='Повторить выход').wait_for()
+        expect_dashboard(fresh_tab)
+        fresh_tab.unroute(api + '/logout')
+
+        # On mobile, the visible DOM can be covered by the fixed menu/backdrop.
+        # Click through the real menu and retry button without forcing either click.
+        fresh_tab.set_viewport_size({'width': 390, 'height': 844})
+        menu = fresh_tab.get_by_role('button', name='Меню', exact=True)
+        menu.click()
+        expect(menu).to_have_attribute('aria-expanded', 'true')
+        fresh_tab.route(api + '/logout', unavailable_logout)
+        with fresh_tab.expect_response(endpoint('/logout')) as mobile_unavailable:
+            fresh_tab.get_by_role('button', name='Выход', exact=True).click()
+        check(mobile_unavailable.value.status == 503, 'expected a mobile logout failure')
+        expect(menu).to_have_attribute('aria-expanded', 'false')
         expect_dashboard(fresh_tab)
         fresh_tab.unroute(api + '/logout')
         with fresh_tab.expect_response(endpoint('/logout')) as signed_out:
@@ -111,7 +128,7 @@ def smoke(ui, api):
         check(not any(value in line for value in (name, email, password, csrf, session['value'])
                       for line in logs), 'authentication details appeared in the browser console')
         browser.close()
-    print('PASS: Chromium register → login → profile, reload, new tab, failed logout and successful retry')
+    print('PASS: Chromium register → login → profile, reload, new tab, desktop/mobile logout failures and successful retry')
 
 
 if __name__ == '__main__':
