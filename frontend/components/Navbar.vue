@@ -73,11 +73,11 @@
           </span>
         </button>
         
-        <button @click="logout" class="nav-btn logout-btn">
+        <button :disabled="logoutPending" @click="logout" class="nav-btn logout-btn">
           <svg class="h-5 w-5 mr-1" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke="currentColor">
             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 16l4-4m0 0l-4-4m4 4H7m6 4v1a3 3 0 01-3 3H6a3 3 0 01-3-3V7a3 3 0 013-3h4a3 3 0 013 3v1" />
           </svg>
-          Выход
+          {{ logoutPending ? 'Выходим…' : 'Выход' }}
         </button>
       </div>
       <button v-else class="nav-btn login-btn">
@@ -165,11 +165,11 @@
         </span>
       </button>
       
-      <button v-if="isLoggedIn" @click="logout" class="nav-btn logout-btn">
+      <button v-if="isLoggedIn" :disabled="logoutPending" @click="logout" class="nav-btn logout-btn">
         <svg class="h-5 w-5 mr-1" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke="currentColor">
           <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 16l4-4m0 0l-4-4m4 4H7m6 4v1a3 3 0 01-3 3H6a3 3 0 01-3-3V7a3 3 0 013-3h4a3 3 0 013 3v1" />
         </svg>
-        Выход
+        {{ logoutPending ? 'Выходим…' : 'Выход' }}
       </button>
       
       <button v-else class="nav-btn login-btn">
@@ -179,6 +179,10 @@
         <NuxtLink to="/login">Войти</NuxtLink> 
       </button>
       </div>
+    </div>
+    <div v-if="logoutUnconfirmed" role="alert" class="logout-alert">
+      <span>Не удалось подтвердить выход. Проверьте соединение и попробуйте ещё раз.</span>
+      <button type="button" class="underline font-semibold" @click="logout">Повторить выход</button>
     </div>
   </nav>
 </template>
@@ -191,7 +195,7 @@ import { ref, computed } from 'vue'
 import { useAuth, useState, navigateTo } from '#imports'
 
 // Используем хук авторизации
-const { isLoggedIn, logout: authLogout, user } = useAuth()
+const { isLoggedIn, logout: authLogout, logoutPending, logoutUnconfirmed, user } = useAuth()
 
 
 const showNotifications = ref(false)
@@ -248,7 +252,7 @@ const toggleTheme = () => {
 
 // Обработка выхода из системы
 const logout = async () => {
-  await authLogout()
+  if (!await authLogout()) return
   // Закрываем все панели при выходе
   showNotifications.value = false
   showRecommendations.value = false
@@ -350,6 +354,20 @@ body.menu-open {
 
 .nav-btn:active {
   transform: scale(0.98);
+}
+
+.logout-alert {
+  position: absolute;
+  top: 100%;
+  right: 0;
+  display: grid;
+  gap: 0.4rem;
+  width: min(100%, 28rem);
+  padding: 0.75rem 1rem;
+  background: #422006;
+  color: #fff;
+  border-radius: 0 0 0.75rem 0.75rem;
+  text-align: left;
 }
 
 .logout-btn {

@@ -80,8 +80,26 @@ def smoke(ui, api):
               'profile did not restore on direct dashboard entry')
         expect_dashboard(fresh_tab)
 
+        # Exercise failures only on this browser's logout POST, not the live API.
+        signout = fresh_tab.get_by_role('button', name='Выйти', exact=True).first
+        banner = fresh_tab.get_by_role('alert')
+        fresh_tab.route(api + '/logout', lambda r: r.fulfill(
+            status=503, headers={'Access-Control-Allow-Origin': ui,
+                                 'Access-Control-Allow-Credentials': 'true'}, body='Unavailable'))
+        with fresh_tab.expect_response(endpoint('/logout')) as unavailable:
+            signout.click()
+        check(unavailable.value.status == 503, 'expected a server-side logout failure')
+        banner.get_by_text('Не удалось подтвердить выход.', exact=False).wait_for()
+        expect_dashboard(fresh_tab)
+        fresh_tab.unroute(api + '/logout')
+        fresh_tab.route(api + '/logout', lambda r: r.abort('failed'))
+        with fresh_tab.expect_event('requestfailed', predicate=lambda req: req.url == api + '/logout'):
+            banner.get_by_role('button', name='Повторить выход').click()
+        banner.get_by_role('button', name='Повторить выход').wait_for()
+        expect_dashboard(fresh_tab)
+        fresh_tab.unroute(api + '/logout')
         with fresh_tab.expect_response(endpoint('/logout')) as signed_out:
-            fresh_tab.get_by_role('button', name='Выйти', exact=True).first.click()
+            banner.get_by_role('button', name='Повторить выход').click()
         check(signed_out.value.ok, 'logout failed')
         fresh_tab.wait_for_url(ui + '/login')
         with page.expect_response(endpoint('/profile')) as after_logout:
@@ -93,7 +111,7 @@ def smoke(ui, api):
         check(not any(value in line for value in (name, email, password, csrf, session['value'])
                       for line in logs), 'authentication details appeared in the browser console')
         browser.close()
-    print('PASS: Chromium register → login → profile, reload, new tab and logout')
+    print('PASS: Chromium register → login → profile, reload, new tab, failed logout and successful retry')
 
 
 if __name__ == '__main__':

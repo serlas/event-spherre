@@ -27,6 +27,9 @@ export function useAuth() {
   // undefined: not checked yet; null: no authenticated session.
   const user = useState<Profile | null | undefined>('user')
   const redirectPath = useState<string | null>('redirectPath', () => null)
+  // Shared because the same page can have a navbar and a dashboard logout button.
+  const logoutPending = useState('logoutPending', () => false)
+  const logoutUnconfirmed = useState('logoutUnconfirmed', () => false)
   const isLoggedIn = computed(() => !!user.value)
   const hasRole = (role: Role) => user.value?.role === role
   const isOrganizer = computed(() => hasRole('organizer'))
@@ -42,6 +45,7 @@ export function useAuth() {
     })
     if (response.status === 401) {
       user.value = null
+      logoutUnconfirmed.value = false
       return null
     }
     if (!response.ok) throw new Error('Не удалось проверить сессию')
@@ -54,21 +58,37 @@ export function useAuth() {
   const login = async () => {
     const profile = await refreshSession()
     if (!profile) throw new Error('Не удалось открыть сессию. Проверьте, разрешены ли cookie.')
+    logoutUnconfirmed.value = false
     const path = redirectPath.value ?? `/dashboard/${profile.role}`
     redirectPath.value = null
     await router.push(path)
   }
 
   const logout = async () => {
+    if (logoutPending.value) return false
+    logoutPending.value = true
+    logoutUnconfirmed.value = false
     try {
-      await fetch(`${apiBase}/logout`, { method: 'POST', credentials: 'include' })
+      const response = await fetch(`${apiBase}/logout`, {
+        method: 'POST',
+        credentials: 'include',
+        redirect: 'error',
+        signal: AbortSignal.timeout(5000),
+      })
+      if (!response.ok) throw new Error('Logout was not confirmed')
     } catch {
-      console.error('Ошибка при выходе из системы')
+      // HttpOnly cookies belong to the server. A lost response is ambiguous:
+      // do not claim success or clear the local profile; POST /logout is retryable.
+      logoutUnconfirmed.value = true
+      return false
+    } finally {
+      logoutPending.value = false
     }
     user.value = null
     redirectPath.value = null
     await router.push('/login')
+    return true
   }
 
-  return { user, isLoggedIn, hasRole, isOrganizer, isParticipant, isModerator, redirectPath, refreshSession, login, logout }
+  return { user, isLoggedIn, hasRole, isOrganizer, isParticipant, isModerator, redirectPath, refreshSession, login, logout, logoutPending, logoutUnconfirmed }
 }
