@@ -203,10 +203,6 @@ import Navbar from '@/components/Navbar.vue'
 import { useAuth, useState, navigateTo } from '#imports'
 
 // Добавляем middleware для этой страницы
-definePageMeta({
-  middleware: ['auth']
-});
-
 // State
 const error = ref(null);
 const events = ref([]);

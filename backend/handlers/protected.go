@@ -22,8 +22,6 @@ func GetProfile(c *gin.Context) {
 		return
 	}
 
-	log.Printf("userID из контекста: %v (тип: %T)", userIDraw, userIDraw)
-
 	// Gin отдаёт claims["id"] как float64, поэтому приводим
 	userID, err := strconv.Atoi(strconv.FormatFloat(userIDraw.(float64), 'f', -1, 64))
 	if err != nil {
@@ -31,8 +29,6 @@ func GetProfile(c *gin.Context) {
 		c.JSON(http.StatusInternalServerError, gin.H{"error": "Внутренняя ошибка сервера"})
 		return
 	}
-
-	log.Printf("Запрашиваем профиль пользователя с ID: %d", userID)
 
 	// вытягиваем из БД остальные поля
 	var user models.User
@@ -45,9 +41,6 @@ func GetProfile(c *gin.Context) {
 		c.JSON(http.StatusInternalServerError, gin.H{"error": "Не удалось получить данные пользователя"})
 		return
 	}
-
-	log.Printf("Успешно получены данные пользователя: ID=%d, Name=%s, Role=%s",
-		user.ID, user.Name, user.Role)
 
 	// возвращаем JSON без пароля и соли
 	c.JSON(http.StatusOK, gin.H{

@@ -229,10 +229,6 @@ import Navbar from '@/components/Navbar.vue'
 import { useAuth, useState, navigateTo } from '#imports'
 
 // Добавляем middleware для этой страницы
-definePageMeta({
-  middleware: ['auth']
-});
-
 // State
 const error = ref(null);
 const events = ref([]);
@@ -342,11 +338,6 @@ onMounted(async () => {
   // Данные пользователя уже доступны из состояния авторизации
   // Нет необходимости выполнять отдельный запрос
 });
-
-async function fetchUserData() {
-  // Функция больше не требуется, так как данные уже доступны из состояния
-  console.log('Данные пользователя:', user.value);
-}
 
 function goToStatistics() {
   navigateTo('/statistics')
