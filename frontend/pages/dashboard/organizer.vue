@@ -45,10 +45,11 @@
                 Статистика
               </button>
               <button
+                :disabled="logoutPending"
                 @click="logout"
                 class="px-4 py-2 action-btn rounded-lg transition-colors duration-300"
               >
-                Выйти
+                {{ logoutPending ? 'Выходим…' : 'Выйти' }}
               </button>
             </div>
           </div>
@@ -211,7 +212,7 @@ const isDarkMode = computed(() => theme.value === 'dark');
 const activeTab = ref('upcoming');
 
 // Получаем пользователя из состояния авторизации
-const { user, logout } = useAuth();
+const { user, logout, logoutPending } = useAuth();
 
 // Форма для нового мероприятия
 const newEvent = ref({
