@@ -39,9 +39,6 @@ func AuthMiddleware() gin.HandlerFunc {
 			return
 		}
 
-		// Добавляем логгирование для отладки
-		log.Printf("Получен токен из cookie или заголовка: %s", tokenStr)
-
 		token, err := jwt.Parse(tokenStr, func(token *jwt.Token) (interface{}, error) {
 			// Проверяем, что используется правильный алгоритм
 			if _, ok := token.Method.(*jwt.SigningMethodHMAC); !ok {

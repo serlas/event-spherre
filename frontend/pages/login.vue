@@ -125,28 +125,24 @@ const errorMessage = ref("");
 const successMessage = ref("");
 
 onMounted(async () => {
-    console.log("Компонент login.vue монтируется, запускаем fetchCSRFToken");
     await fetchCSRFToken();
 });
 
 const fetchCSRFToken = async () => {
     try {
         const url = `${useRuntimeConfig().public.apiBase}/csrf-token`;
-        console.log("Отправка запроса на CSRF-токен:", url);
+
         const response = await $fetch(url, {
             method: "GET",
             credentials: "include",
         });
-        console.log("Ответ от /csrf-token:", response);
+
         if (response.csrf_token) {
             csrfToken.value = response.csrf_token;
-            console.log("CSRF token установлен:", csrfToken.value);
         } else {
-            console.error("Ответ не содержит csrf_token:", response);
             errorMessage.value = "CSRF-токен отсутствует в ответе";
         }
     } catch (error) {
-        console.error("Ошибка получения CSRF-токена:", error.message, error);
         errorMessage.value =
             "Не удалось загрузить CSRF-токен: " + error.message;
     }
@@ -154,10 +150,10 @@ const fetchCSRFToken = async () => {
 
 const onLogin = async () => {
     errorMessage.value = "";
-    console.log("Попытка входа, текущий CSRF-токен:", csrfToken.value);
+
     if (!csrfToken.value) {
         errorMessage.value = "CSRF-токен не загружен";
-        console.error("Вход прерван:", errorMessage.value);
+
         showError.value = true;
         setTimeout(() => {
             showError.value = false;
@@ -170,8 +166,8 @@ const onLogin = async () => {
             email: email.value,
             password: password.value,
         };
-        console.log("Отправка данных на /login:", payload);
-        const response = await $fetch(`${useRuntimeConfig().public.apiBase}/login`, {
+
+        await $fetch(`${useRuntimeConfig().public.apiBase}/login`, {
             method: "POST",
             credentials: "include",
             headers: {
@@ -181,74 +177,16 @@ const onLogin = async () => {
             },
             body: payload,
         });
-        console.log("Вход успешен, данные с сервера:", response);
-        
-        // Формируем базовые данные пользователя из ответа сервера
-        const userData = {
-            id: response.id || null,
-            name: response.name || 'Пользователь', 
-            surname: response.surname || '',
-            email: email.value,
-            role: response.role,
-            avatar: null
-        };
-        
-        // Проверяем, есть ли cookie token после входа
-        setTimeout(() => {
-            const cookies = document.cookie.split(';');
-            let hasToken = false;
-            for (const cookie of cookies) {
-                const [name, value] = cookie.trim().split('=');
-                if (name === 'token') {
-                    console.log('Токен в cookie после входа:', value);
-                    hasToken = true;
-                    break;
-                }
-            }
-            if (!hasToken) {
-                console.warn('Предупреждение: Cookie с токеном не найден после входа');
-            }
-        }, 100);
-        
-        // Пытаемся получить дополнительные данные профиля
-        try {
-            // Увеличиваем задержку перед запросом профиля для гарантированной синхронизации с сервером
-            await new Promise(resolve => setTimeout(resolve, 1000));
-            
-            const profileResponse = await $fetch(`${useRuntimeConfig().public.apiBase}/profile`, {
-                method: "GET",
-                credentials: "include", // Важно: включаем отправку куки
-                headers: {
-                    "Accept": "application/json",
-                    "Content-Type": "application/json"
-                }
-            });
-            console.log("Получен профиль с дополнительными данными:", profileResponse);
-            
-            // Объединяем данные из профиля с базовыми данными
-            if (profileResponse) {
-                userData.id = profileResponse.id || userData.id;
-                userData.name = profileResponse.name || userData.name;
-                userData.surname = profileResponse.surname || userData.surname;
-                userData.avatar = profileResponse.avatar || userData.avatar;
-            }
-        } catch (profileError) {
-            console.error("Ошибка получения профиля:", profileError);
-            
-            // Для отладки логируем данные, которые будут использованы
-            console.log("Будут использованы базовые данные пользователя:", userData);
-        }
-        
-        // Выполняем вход с собранными данными
-        await login(userData);
-        
+
+        await login();
+
         showSuccess.value = true;
         setTimeout(() => {
             showSuccess.value = false;
         }, 2000);
     } catch (error) {
-        const errMsg = error.data?.error || "Неизвестная ошибка сервера";
-        console.error("Ошибка входа:", error.message, error);
+        const errMsg = error.data?.error || "Не удалось подтвердить сессию. Проверьте cookie и повторите вход.";
+
         errorMessage.value = errMsg;
         showError.value = true;
         setTimeout(() => {
@@ -257,19 +195,9 @@ const onLogin = async () => {
     }
 };
 
-// Обработка входа через Google (имитация для конкурса)
 const handleGoogleLogin = () => {
-    // Для демо-целей симулируем успешный вход через Google
-    const mockUser = {
-        name: "Тестовый Пользователь",
-        email: "test@example.com",
-        role: "participant"
-    };
-    
-    login(mockUser);
-    
-    successMessage.value = `Вход через Google выполнен как ${mockUser.name}`;
-    showSuccess.value = true;
+    errorMessage.value = "Вход через Google недоступен в демоверсии.";
+    showError.value = true;
 };
 
 const randomStyle = () => {

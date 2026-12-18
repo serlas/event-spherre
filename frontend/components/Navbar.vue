@@ -187,15 +187,12 @@
 import NotificationPanel from './NotificationPanel.vue'
 import RecommendationsPanel from './RecommendationsPanel.vue'
 import FriendsPanel from './FriendsPanel.vue'
-import { ref, computed, onMounted } from 'vue'
+import { ref, computed } from 'vue'
 import { useAuth, useState, navigateTo } from '#imports'
 
 // Используем хук авторизации
 const { isLoggedIn, logout: authLogout, user } = useAuth()
 
-onMounted(() => {
-  console.log('Навбар загружен, состояние пользователя:', user.value)
-})
 
 const showNotifications = ref(false)
 const showRecommendations = ref(false)

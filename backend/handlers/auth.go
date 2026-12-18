@@ -25,21 +25,21 @@ var emailRegex = regexp.MustCompile(`^[a-z0-9._%+\-]+@[a-z0-9.\-]+\.[a-z]{2,}$`)
 func Register(c *gin.Context) {
 	var user models.User
 	if err := c.ShouldBindJSON(&user); err != nil {
-		log.Printf("Invalid input: %v", err)
+		log.Print("Invalid input")
 		c.JSON(http.StatusBadRequest, gin.H{"error": "Неверный формат данных. Пожалуйста, проверьте введенную информацию."})
 		return
 	}
 
 	// Проверка на пустые поля
 	if user.Name == "" || user.Surname == "" || user.Email == "" || user.Password == "" || user.Role == "" {
-		log.Printf("Missing required fields: %+v", user)
+		log.Print("Registration: missing required fields")
 		c.JSON(http.StatusBadRequest, gin.H{"error": "Все поля обязательны для заполнения."})
 		return
 	}
 
 	// Проверка корректности email
 	if !emailRegex.MatchString(strings.ToLower(user.Email)) {
-		log.Printf("Invalid email format: %s", user.Email)
+		log.Print("Invalid email format")
 		c.JSON(http.StatusBadRequest, gin.H{"error": "Неверный формат электронной почты."})
 		return
 	}
@@ -47,13 +47,13 @@ func Register(c *gin.Context) {
 	// Проверка существования пользователя с таким email
 	exists, err := db.UserExistsByEmail(user.Email)
 	if err != nil {
-		log.Printf("Error checking email existence: %v", err)
+		log.Print("Database lookup failed")
 		c.JSON(http.StatusInternalServerError, gin.H{"error": "Ошибка проверки электронной почты."})
 		return
 	}
 
 	if exists {
-		log.Printf("User with email %s already exists", user.Email)
+		log.Print("Account already registered")
 		c.JSON(http.StatusConflict, gin.H{"error": "Пользователь с такой электронной почтой уже существует. Пожалуйста, используйте другой email или восстановите пароль."})
 		return
 	}
@@ -68,7 +68,7 @@ func Register(c *gin.Context) {
 	// Проверка корректности роли
 	validRoles := map[string]bool{"participant": true, "organizer": true, "moderator": true}
 	if !validRoles[user.Role] {
-		log.Printf("Invalid role: %s", user.Role)
+		log.Print("Invalid registration role")
 		c.JSON(http.StatusBadRequest, gin.H{"error": "Указана некорректная роль пользователя."})
 		return
 	}
@@ -95,16 +95,16 @@ func Register(c *gin.Context) {
 	if err != nil {
 		// Проверяем на ошибку уникальности (для PostgreSQL код ошибки отличается)
 		if strings.Contains(err.Error(), "duplicate key") || strings.Contains(err.Error(), "unique constraint") {
-			log.Printf("Duplicate email: %s, error: %v", user.Email, err)
+			log.Print("Duplicate registration")
 			c.JSON(http.StatusConflict, gin.H{"error": "Пользователь с такой электронной почтой уже существует."})
 		} else {
-			log.Printf("Failed to register user: %v", err)
+			log.Print("Failed to register user")
 			c.JSON(http.StatusInternalServerError, gin.H{"error": "Ошибка при регистрации пользователя. Пожалуйста, попробуйте позже."})
 		}
 		return
 	}
 
-	log.Printf("User registered successfully: %s", user.Email)
+	log.Print("User registered successfully")
 	c.JSON(http.StatusOK, gin.H{"message": "Пользователь успешно зарегистрирован"})
 }
 
@@ -114,7 +114,7 @@ func Login(c *gin.Context) {
 		Password string `json:"password"`
 	}
 	if err := c.ShouldBindJSON(&input); err != nil {
-		log.Printf("Invalid input: %v", err)
+		log.Print("Invalid input")
 		c.JSON(http.StatusBadRequest, gin.H{"error": "Неверный формат данных."})
 		return
 	}
@@ -145,7 +145,7 @@ func Login(c *gin.Context) {
 
 	// Проверка валидности email
 	if !emailRegex.MatchString(strings.ToLower(input.Email)) {
-		log.Printf("Invalid email format: %s", input.Email)
+		log.Print("Invalid email format")
 		c.JSON(http.StatusBadRequest, gin.H{"error": "Неверный формат электронной почты."})
 		return
 	}
@@ -161,11 +161,11 @@ func Login(c *gin.Context) {
 		attempt.LastAttempt = time.Now()
 		updateLoginAttempts(clientIP, attempt)
 
-		log.Printf("User not found: %s, attempt #%d from %s", input.Email, attempt.Count, clientIP)
+		log.Print("Login failed")
 		c.JSON(http.StatusUnauthorized, gin.H{"error": "Неверный логин или пароль."})
 		return
 	} else if err != nil {
-		log.Printf("Database error: %v", err)
+		log.Print("Database error")
 		c.JSON(http.StatusInternalServerError, gin.H{"error": "Ошибка базы данных."})
 		return
 	}
@@ -185,7 +185,7 @@ func Login(c *gin.Context) {
 
 		updateLoginAttempts(clientIP, attempt)
 
-		log.Printf("Invalid password for email: %s, attempt #%d from %s", input.Email, attempt.Count, clientIP)
+		log.Print("Login failed")
 		c.JSON(http.StatusUnauthorized, gin.H{"error": "Неверный логин или пароль."})
 		return
 	}
@@ -205,16 +205,13 @@ func Login(c *gin.Context) {
 		return
 	}
 
-	// Установка куки с токеном: указываем правильные параметры для корректной передачи между запросами
-	log.Printf("Устанавливаем cookie token: %s", tokenString)
-
 	// Важно: устанавливаем SameSiteLaxMode для правильной работы куки в современных браузерах
 	c.SetSameSite(http.SameSiteLaxMode)
 
 	// Устанавливаем куки с правильными параметрами: name, value, maxAge, path, domain, secure, httpOnly
-	c.SetCookie("token", tokenString, 3600*24, "/", "", false, false) // изменяем httpOnly на false для доступа из JS
+	c.SetCookie("token", tokenString, 3600*24, "/", "", false, true)
 
-	log.Printf("User logged in: %s from %s", user.Email, clientIP)
+	log.Print("User logged in")
 	c.JSON(http.StatusOK, gin.H{
 		"message": "Вход выполнен успешно",
 		"id":      user.ID,
@@ -246,9 +243,6 @@ func GetCSRFToken(c *gin.Context) {
 
 		// Устанавливаем куку без указания домена
 		c.SetCookie("csrf_token", csrfToken, 3600, "/", "", false, false)
-		log.Printf("Установлен новый CSRF-токен: %s", csrfToken)
-	} else {
-		log.Printf("Используется существующий CSRF-токен: %s", csrfToken)
 	}
 
 	c.Header("X-CSRF-Token", csrfToken)

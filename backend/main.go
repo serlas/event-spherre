@@ -90,7 +90,7 @@ func setupGracefulShutdown(srv *http.Server) {
 }
 
 func main() {
-	// Инициализация базы данных SQLite
+	// Инициализация подключения к PostgreSQL
 	db.InitDB()
 	log.Println("База данных инициализирована")
 
@@ -138,9 +138,15 @@ func main() {
 		protected.GET("/profile", handlers.GetProfile)
 	}
 
+	// В Compose сервер слушает :8080; для отдельного локального прогона можно выбрать loopback.
+	addr := os.Getenv("HTTP_ADDR")
+	if addr == "" {
+		addr = ":8080"
+	}
+
 	// Создание HTTP-сервера с таймаутами
 	srv := &http.Server{
-		Addr:         ":8080",
+		Addr:         addr,
 		Handler:      r,
 		ReadTimeout:  10 * time.Second,
 		WriteTimeout: 10 * time.Second,
@@ -151,7 +157,7 @@ func main() {
 	setupGracefulShutdown(srv)
 
 	// Запуск сервера
-	log.Println("Запускаем сервер на :8080")
+	log.Printf("Запускаем сервер на %s", srv.Addr)
 	if err := srv.ListenAndServe(); err != nil && err != http.ErrServerClosed {
 		log.Fatalf("Ошибка запуска сервера: %v", err)
 	}

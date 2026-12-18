@@ -165,7 +165,6 @@
 import { ref, onMounted } from "vue";
 import { useRuntimeConfig } from "#app";
 
-const { login } = useAuth();
 const name = ref("");
 const surname = ref("");
 const email = ref("");
@@ -178,7 +177,6 @@ const showError = ref(false);
 const successMessage = ref("");
 
 onMounted(async () => {
-    console.log("Компонент register.vue монтируется");
     await fetchCSRFToken();
 });
 
@@ -186,48 +184,41 @@ const fetchCSRFToken = async (attempts = 3, delay = 1000) => {
     for (let i = 0; i < attempts; i++) {
         try {
             const url = `${useRuntimeConfig().public.apiBase}/csrf-token`;
-            console.log(`Запрос CSRF-токена (попытка ${i + 1}):`, url);
+
             const response = await $fetch(url, {
                 method: "GET",
                 credentials: "include",
             });
-            console.log("Ответ от /csrf-token:", response);
+
             if (response.csrf_token) {
                 csrfToken.value = response.csrf_token;
-                console.log("CSRF-токен установлен:", csrfToken.value);
+
                 errorMessage.value = "";
                 return true;
             } else {
-                console.error("Ответ не содержит csrf_token:", response);
                 errorMessage.value = "CSRF-токен отсутствует в ответе";
             }
         } catch (error) {
-            console.error(
-                `Ошибка получения CSRF-токена (попытка ${i + 1}):`,
-                error,
-            );
             errorMessage.value = `Не удалось загрузить CSRF-токен: ${error.message}`;
             if (i < attempts - 1) {
-                console.log(`Повтор через ${delay}мс...`);
                 await new Promise((resolve) => setTimeout(resolve, delay));
             }
         }
     }
-    console.error("Не удалось получить CSRF-токен");
+
     errorMessage.value = "Не удалось загрузить CSRF-токен";
     return false;
 };
 
 const onRegister = async () => {
     errorMessage.value = "";
-    console.log("Попытка регистрации, текущий CSRF-токен:", csrfToken.value);
 
     // Проверяем токен и запрашиваем снова, если он отсутствует
     if (!csrfToken.value) {
         const success = await fetchCSRFToken();
         if (!success) {
             errorMessage.value = "CSRF-токен не загружен";
-            console.error("Регистрация прервана:", errorMessage.value);
+
             showError.value = true;
             setTimeout(() => {
                 showError.value = false;
@@ -244,8 +235,8 @@ const onRegister = async () => {
             password: password.value,
             role: role.value,
         };
-        console.log("Отправка данных на /register:", payload);
-        const response = await $fetch(`${useRuntimeConfig().public.apiBase}/register`, {
+
+        await $fetch(`${useRuntimeConfig().public.apiBase}/register`, {
             method: "POST",
             credentials: "include",
             headers: {
@@ -254,26 +245,15 @@ const onRegister = async () => {
             },
             body: payload,
         });
-        console.log("Регистрация успешна:", response);
+
         successMessage.value = "Регистрация успешна!";
         showSuccess.value = true;
         
-        // Автоматический логин после успешной регистрации с полными данными пользователя
-        await login({
-            id: response.id,
-            name: name.value,
-            surname: surname.value,
-            email: email.value,
-            role: role.value,
-            avatar: null
-        });
-        
-        setTimeout(() => {
-            showSuccess.value = false;
-        }, 2500);
+        // Регистрация создаёт аккаунт, но сессионную cookie выдаёт только /login.
+        await navigateTo('/login');
     } catch (error) {
         const errMsg = error.data?.error || "Неизвестная ошибка сервера";
-        console.error("Ошибка регистрации:", error);
+
         errorMessage.value = errMsg;
         showError.value = true;
         setTimeout(() => {
@@ -296,23 +276,9 @@ const randomStyle = () => {
     };
 };
 
-// Обработка регистрации через Google (имитация для конкурса)
 const handleGoogleRegister = () => {
-    // Для демо-целей симулируем успешную регистрацию через Google
-    const mockUser = {
-        name: "Тестовый Пользователь",
-        email: "test@example.com",
-        role: "participant"
-    };
-    
-    login(mockUser);
-    
-    successMessage.value = `Регистрация через Google выполнена как ${mockUser.name}`;
-    showSuccess.value = true;
-    
-    setTimeout(() => {
-        showSuccess.value = false;
-    }, 2500);
+    errorMessage.value = "Регистрация через Google недоступна в демоверсии.";
+    showError.value = true;
 };
 </script>
 
